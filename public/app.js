@@ -188,6 +188,12 @@ async function loadAppConfig() {
       config.multimedia = (config.multimedia === true);
       config.contacts = Array.isArray(config.contacts) ? config.contacts : [];
       APP_CONFIG = { ...APP_CONFIG, ...config };
+      const mailNotice = document.getElementById('mail-disabled');
+      const mailLinks = document.getElementById('toggle-register')?.parentElement;
+      if (mailNotice && mailLinks) {
+        mailNotice.hidden = config.mailEnabled !== false;
+        mailLinks.hidden = config.mailEnabled === false;
+      }
       console.log('[CONFIG] polygonTable =', APP_CONFIG.polygonTable, '| polygonPk1 =', APP_CONFIG.polygonPk1);
       // HIZ: grid (aggregation layer) GeoJSON'u config gelir gelmez arka planda indirilmeye
       // başlar; olaylar / katmanlar yüklenirken hazır olur (bir kez indirilir, giriş-çıkışta

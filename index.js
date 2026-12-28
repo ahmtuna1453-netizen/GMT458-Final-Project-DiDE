@@ -661,7 +661,6 @@ const databaseReady = ensureDbConnectionWithRetry()
     }
     await ensureOlaylarSchema();
     await ensureDbSqlHelpers();
-    await provisionDemo(pool, process.env.DIDE_DEMO_PASSWORD, encryptEmail);
   })
   .then(async () => {
     try {
@@ -690,6 +689,9 @@ const databaseReady = ensureDbConnectionWithRetry()
     try { await migrateUserPrivacy(); } catch (e) { console.warn('[PRIVACY] migration error:', e.message); }
     // Bülten (haber / etkinlik) tablosu
     try { await ensureNewsletterSchema(); } catch (e) { console.warn('[NEWSLETTER] schema error:', e.message); }
+    // The user insert trigger needs dependent_company, created by ensureCompanyUsernameScope above.
+    await migratePlainTotpOnBoot();
+    await provisionDemo(pool, process.env.DIDE_DEMO_PASSWORD, encryptEmail);
   })
   .catch((e) => {
     try { __bootResolve && __bootResolve(); } catch {}
@@ -2801,7 +2803,6 @@ async function migratePlainTotpOnBoot() {
     client.release();
   }
 }
-migratePlainTotpOnBoot();
 
 /* ===================== BOUNDARY (sınır) yükleme ===================== */
 function _findBoundaryFile() {
@@ -4192,6 +4193,7 @@ app.get('/api/config', (_req, res) => {
   const mapZoom = parseInt(process.env.MAP_INITIAL_ZOOM, 10);
 
   res.json({
+    mailEnabled: Boolean(transporter),
     siteTitle: process.env.SITE_TITLE,
     siteLogoUrl: process.env.SITE_LOGO_URL,
     allowedDomains: ALLOWED_EMAIL_DOMAINS.length > 0 ? ALLOWED_EMAIL_DOMAINS : null,

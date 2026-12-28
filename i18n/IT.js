@@ -60,6 +60,7 @@ window.i18nLangs.it = {
     withPhotoAndVideo: 'Foto + Video',
     
     eventReportForm: 'Modulo segnalazione evento',
+    mailDisabled: 'La verifica via email non è disponibile. Accedi con un account esistente.',
     severityTitle: 'Gravità ambientale',
     severityLow: 'Bassa',
     severityMedium: 'Media',

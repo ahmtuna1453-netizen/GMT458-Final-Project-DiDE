@@ -60,6 +60,7 @@ window.i18nLangs.tr = {
     withPhotoAndVideo: 'Foto + Video',
     
     eventReportForm: 'Olay Bildirimi Formu',
+    mailDisabled: 'E-posta doğrulaması bu sunucuda kapalı. Mevcut bir hesapla giriş yapabilirsin.',
     severityTitle: 'Çevresel önem düzeyi',
     severityLow: 'Düşük',
     severityMedium: 'Orta',

@@ -24,6 +24,9 @@ jobs:
           docker compose -f compose.dide.yml up --build -d --wait --wait-timeout 120
       - name: Verify registration and the severity lifecycle
         run: node tests/local-api.js
+      - name: Show startup diagnostics if the stack fails
+        if: failure()
+        run: docker compose -f compose.dide.yml logs --tail=30 web
       - name: Stop the runner's temporary stack
         if: always()
         run: docker compose -f compose.dide.yml down

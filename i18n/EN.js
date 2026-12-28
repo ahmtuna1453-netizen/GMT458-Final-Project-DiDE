@@ -60,6 +60,7 @@ window.i18nLangs.en = {
     withPhotoAndVideo: 'Photo + Video',
     
     eventReportForm: 'Event Report Form',
+    mailDisabled: 'Email verification is unavailable here. Sign in with an existing account.',
     severityTitle: 'Environmental severity',
     severityLow: 'Low',
     severityMedium: 'Medium',
