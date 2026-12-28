@@ -15,6 +15,11 @@ services:
       PGDATABASE: dide_db
       JWT_SECRET: ${DIDE_JWT_SECRET:?Set DIDE_JWT_SECRET in .env}
       EMAIL_ENCRYPTION_KEY: ${EMAIL_ENCRYPTION_KEY:?Set EMAIL_ENCRYPTION_KEY in .env}
+      DIDE_DEMO_PASSWORD: ${DIDE_DEMO_PASSWORD:-}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM_EMAIL: dide@example.invalid
+      OPEN_DATA: "false"
       restrictGNSS: "false"
       EVENT_TYPE_VALIDITY_UNITS: "days;months;seconds"
       DEFAULT_LANG: TR
@@ -39,12 +44,17 @@ services:
       timeout: 3s
       retries: 12
 
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:8025:8025"
+
   db:
     image: postgis/postgis:16-3.5
     environment:
-      POSTGRES_USER: dide
-      POSTGRES_PASSWORD: ${DIDE_DB_PASSWORD:?Set DIDE_DB_PASSWORD in .env}
-      POSTGRES_DB: dide_db
+      - POSTGRES_USER=dide
+      - POSTGRES_PASSWORD=${DIDE_DB_PASSWORD:?}
+      - POSTGRES_DB=dide_db
     volumes:
       - database:/var/lib/postgresql/data
       - ./docs/initial_setup/1_database_tables.sql:/docker-entrypoint-initdb.d/20-dide.sql:ro

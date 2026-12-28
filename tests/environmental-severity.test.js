@@ -16,7 +16,7 @@ test('defaults missing values to medium', () => {
   assert.equal(normalizeEnvironmentalSeverity(null), 'medium');
 });
 test('rejects unsupported values', () => {
-  for (const value of ['', 'critical', 42]) {
+  for (const value of ['', 'critical', 42, ['high'], {}, true]) {
     assert.equal(normalizeEnvironmentalSeverity(value), null);
   }
 });

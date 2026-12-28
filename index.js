@@ -1,5 +1,7 @@
 // index.js 
 require('dotenv').config();
+const { configureRender, installEmptyDatabase, provisionDemo } = require('./deployment');
+configureRender(process.env);
 const express = require('express');
 const { Pool } = require('pg');
 const cors = require('cors');
@@ -652,8 +654,15 @@ async function ensureDbConnectionWithRetry(retry = 6, delayMs = 1500) {
 // belli olmadan hesaplanmasın diye bunu bekler.
 let __bootResolve = null;
 const __bootDone = new Promise((r) => { __bootResolve = r; });
-ensureDbConnectionWithRetry()
-  .then(() => ensureDbSqlHelpers())
+const databaseReady = ensureDbConnectionWithRetry()
+  .then(async () => {
+    if (process.env.RENDER === 'true' || process.env.DIDE_INIT_EMPTY_DB === 'true') {
+      await installEmptyDatabase(pool);
+    }
+    await ensureOlaylarSchema();
+    await ensureDbSqlHelpers();
+    await provisionDemo(pool, process.env.DIDE_DEMO_PASSWORD, encryptEmail);
+  })
   .then(async () => {
     try {
       await pool.query(`ALTER TABLE public.event DROP COLUMN IF EXISTS photo_url CASCADE`);
@@ -684,7 +693,8 @@ ensureDbConnectionWithRetry()
   })
   .catch((e) => {
     try { __bootResolve && __bootResolve(); } catch {}
-    console.error('[FATAL] Database startup error:', e && e.message ? e.message : e);
+    console.error('[FATAL] Database startup error:', e.message);
+    process.exit(1);
   });
 
 
@@ -772,15 +782,27 @@ async function migrateUserPrivacy() {
 /* ===================== SMTP (opsiyonel) ===================== */
 let transporter = null;
 const CAN_SEND_MAIL = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && (process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER));
-if (CAN_SEND_MAIL) {
+if (process.env.RESEND_API_KEY && process.env.SMTP_FROM_EMAIL) {
+  transporter = {
+    async sendMail({ from, to, subject, html }) {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + process.env.RESEND_API_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from, to: [to], subject, html }),
+        signal: AbortSignal.timeout(10000)
+      });
+      if (!response.ok) throw new Error('Mail service returned ' + response.status);
+    }
+  };
+} else if (CAN_SEND_MAIL || (process.env.SMTP_HOST === 'mailpit' && !process.env.RENDER)) {
   transporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
     port: parseInt(process.env.SMTP_PORT, 10),
     secure: false,                                   // hardcoded – STARTTLS (port 587); removed from .env
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
   });
 }
-const MAIL_FROM = `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER}>`;
+const MAIL_FROM = `"${process.env.SMTP_FROM_NAME || 'DiDE'}" <${process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER}>`;
 
 
 /* ===================== ORTA KATMANLAR ===================== */
@@ -4244,6 +4266,9 @@ async function failIfAnyDuplicate(usernameRaw, emailRaw) {
 }
 
 app.post('/api/auth/register', async (req, res) => {
+  if (!transporter) {
+    return res.status(503).json({ error: 'eposta_gonderilemedi', message: getErrorMessage(req, 'eposta_gonderilemedi') });
+  }
   const username = norm(req.body?.username);
   const password = req.body?.password;
   // İsim isteğe bağlıdır (boş bırakılabilir); soyisim artık alınmıyor.
@@ -4305,17 +4330,9 @@ app.post('/api/auth/register', async (req, res) => {
       [username, password, name, encryptEmail(email), verifyToken, verifyExpires]
     );
 
-    await client.query('COMMIT');
-
-    if (!transporter) {
-      return res.status(500).json({
-        error: 'eposta_gonderilemedi',
-        message: getErrorMessage(req, 'eposta_gonderilemedi'),
-      });
-    }
-
     try {
-      const verifyLink = `${req.protocol}://${req.get('host')}/api/auth/verify?token=${verifyToken}`;
+      const baseUrl = process.env.RENDER_EXTERNAL_URL || FRONTEND_ORIGIN.split(',')[0].trim();
+      const verifyLink = `${baseUrl}/api/auth/verify?token=${verifyToken}`;
       const lang = _detectLang(req);
       // Selamlama: isim girildiyse "Merhaba <isim>", boşsa "Merhaba <kullanıcı adı>"
       const greetName = escapeMailHtml(name || username);
@@ -4366,13 +4383,15 @@ app.post('/api/auth/register', async (req, res) => {
         html: defaultHtml + customHtml,
       });
     } catch (mailErr) {
-      console.error('[register] mail send error:', mailErr);
+      await client.query('ROLLBACK');
+      console.error('[register] mail send error:', mailErr.message);
       return res.status(500).json({
         error: 'eposta_gonderilemedi',
         message: getErrorMessage(req, 'eposta_gonderilemedi'),
       });
     }
 
+    await client.query('COMMIT');
     return res.json({
       ok: true,
       message: 'dogrulama_epostasi_gonderildi',
@@ -8654,7 +8673,7 @@ app.post('/api/upload/video', requireAuth, upload.array('files', 10), (req, res)
 
 app.get('/health', async (_req, res) => {
   try {
-    await pool.query('select 1');
+    await pool.query('select environmental_severity from public.event limit 0');
     res.set('Content-Type', 'text/plain').send('OK');
   } catch {
     res.status(500).send('DB NOK');
@@ -8707,7 +8726,7 @@ async function ensureOlaylarSchema(){
   }
 }
 
-ensureOlaylarSchema().then(() => {
+databaseReady.then(() => {
   // Rotalama (OSRM) konteynerlerini Docker açıksa otomatik başlat
   try { autoStartOsrmContainers(); } catch (e) { console.warn('[ROUTE] autostart error:', e.message); }
   // Harita dosyasının durumunu (yol verisi var mı?) konsola yaz

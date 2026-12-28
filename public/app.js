@@ -4563,10 +4563,11 @@ function ensureMapLegend(mapInstance) {
     const legend = document.createElement('div');
     legend.className = 'map-legend';
     legend.style.cssText = 'position:absolute;right:10px;bottom:18px;z-index:700;background:rgba(255,255,255,.95);padding:8px 10px;border-radius:7px;box-shadow:0 1px 5px rgba(0,0,0,.25);font:12px/1.6 Arial,sans-serif;color:#222;';
-    legend.innerHTML = '<div style="font-weight:700;margin-bottom:3px;">Environmental severity</div>' +
-      '<div><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#16a34a;margin-right:6px;"></span>Low</div>' +
-      '<div><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#f59e0b;margin-right:6px;"></span>Medium</div>' +
-      '<div><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#dc2626;margin-right:6px;"></span>High</div>';
+    legend.innerHTML = `<div data-i18n="severityTitle" style="font-weight:700;margin-bottom:3px;">${t('severityTitle')}</div>` +
+      Object.entries(severityColors).map(([level, color]) =>
+        `<div><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${color};margin-right:6px;"></span><span data-i18n="${severityKeys[level]}">${environmentalSeverityLabel(level)}</span></div>`
+      ).join('');
+    L.DomEvent.disableClickPropagation(legend);
     host.appendChild(legend);
   } catch {}
 }
@@ -4806,14 +4807,18 @@ const BLACK_PIN = ()=>pinIcon('#111');
 const COLOR_MINE = '#10b981';
 const COLOR_OTHER = '#3b82f6';
 
-function environmentalSeverityLabel(value){
-  const labels = { low: 'Low', medium: 'Medium', high: 'High' };
-  return labels[String(value || 'medium').toLowerCase()] || 'Medium';
+const severityKeys = { low: 'severityLow', medium: 'severityMedium', high: 'severityHigh' };
+const severityColors = { low: '#16a34a', medium: '#f59e0b', high: '#dc2626' };
+
+function environmentalSeverityLabel(value) {
+  return t(severityKeys[value] || 'severityMedium');
+}
+
+function severityRow(evt) {
+  return `<div class="popup-meta severity-row"><b>${t('severityTitle')}:</b> ${environmentalSeverityLabel(evt.environmental_severity)}</div>`;
 }
 
 function iconForEvent(evt){
-  // Environmental severity is encoded by marker color: low=green, medium=orange, high=red.
-  const severityColors = { low: '#16a34a', medium: '#f59e0b', high: '#dc2626' };
   const color = severityColors[String(evt.environmental_severity || 'medium').toLowerCase()] || COLOR_OTHER;
 
   const hasPhotos = Array.isArray(evt.photo_urls) && evt.photo_urls.length > 0;
@@ -4826,7 +4831,10 @@ function iconForEvent(evt){
 }
 
 function markerFor(e){
-  return L.marker([parseFloat(e.latitude), parseFloat(e.longitude)], { icon: iconForEvent(e) });
+  const label = `${t('eventID')} ${e.event_id} · ${environmentalSeverityLabel(e.environmental_severity)}`;
+  return L.marker([parseFloat(e.latitude), parseFloat(e.longitude)], {
+    icon: iconForEvent(e), title: label, alt: label
+  });
 }
 
 let __lightbox = null;
@@ -7002,6 +7010,7 @@ function addEventMarkerToLayer(e){
     ${turHtml}
     <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
     ${mediaHtml}
+    ${severityRow(e)}
     ${currentUser ? `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>` : ''}
     ${currentUser && e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
     <div class="inline" style="gap:6px; margin-top:8px;"></div>
@@ -7174,6 +7183,7 @@ function syncEventsMapWithFilteredEvents(){
       ${turHtml}
       <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
       ${mediaHtml}
+      ${severityRow(e)}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
       <div class="inline" style="gap:6px; margin-top:8px;"></div>
@@ -7553,6 +7563,7 @@ function syncRegionsEventMarkers() {
       ${turHtml}
       <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
       ${mediaHtml}
+      ${severityRow(e)}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
       <div class="inline" style="gap:6px; margin-top:8px;"></div>
@@ -7756,6 +7767,7 @@ function syncEventsMapWithSelection() {
       ${turHtml}
       <div class="popup-body"><b>${t('description')}:</b> ${e.description ? escapeHtml(e.description) : ''}</div>
       ${mediaHtml}
+      ${severityRow(e)}
       <div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>
       ${e.updated_by_name ? `<div class="popup-meta"><b>${t('updatedBy')}:</b> ${escapeHtml(e.updated_by_name)}(${escapeHtml(e.updated_by_role_name || '')})</div>` : ''}
       <div class="inline" style="gap:6px; margin-top:8px;"></div>
@@ -11608,6 +11620,7 @@ function recreatePopupContent(evt, marker, opts = {}) {
       <span class="badge ${evt.is_mine ? 'mine' : 'other'}" style="margin-left:6px;">${evt.is_mine ? t('mine') : t('other')}</span>
     </div>
     ${turHtml}
+    ${severityRow(evt)}
     <div class="popup-body"><b>${t('description')}:</b> ${evt.description ? escapeHtml(evt.description) : ''}</div>
     ${mediaHtml}
     ${currentUser ? `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>` : ''}
@@ -11759,7 +11772,7 @@ async function loadExistingEvents(opts = {}) {
           <span class="badge ${e2.is_mine ? 'mine' : 'other'}" style="margin-left:6px;">${e2.is_mine ? t('mine') : t('other')}</span>
         </div>
         ${turHtml}
-        <div class="popup-meta"><b>Environmental severity:</b> ${environmentalSeverityLabel(e2.environmental_severity)}</div>
+        ${severityRow(e2)}
         <div class="popup-body"><b>${t('description')}:</b> ${e2.description ? escapeHtml(e2.description) : ''}</div>
         ${mediaHtml}
         ${publicMode ? '' : `<div class="popup-meta"><b>${t('addedBy')}:</b> ${escapeHtml(who)}</div>`}

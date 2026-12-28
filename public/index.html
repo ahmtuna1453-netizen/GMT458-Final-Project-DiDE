@@ -557,12 +557,14 @@
         <label for="event_type" data-i18n="eventType">Event Type</label>
         <select id="event_type"><option value="" data-i18n="pleaseSelect">-- Select --</option></select>
 
-        <label for="environmental_severity" style="margin-top:6px;">Environmental severity</label>
-        <select id="environmental_severity">
-          <option value="low">Low</option>
-          <option value="medium" selected>Medium</option>
-          <option value="high">High</option>
+        <label for="environmental_severity" data-i18n="severityTitle" style="margin-top:6px;">Environmental severity</label>
+        <select id="environmental_severity" aria-describedby="severity-hint">
+          <option value="low" data-i18n="severityLow">Low</option>
+          <option value="medium" selected data-i18n="severityMedium">Medium</option>
+          <option value="high" data-i18n="severityHigh">High</option>
         </select>
+
+        <small id="severity-hint" class="muted" data-i18n="severityHint">Choose a level based on your observation.</small>
 
         <label for="aciklama" style="margin-top:6px;" data-i18n="description">Description</label>
         <textarea id="aciklama" rows="4" data-i18n-placeholder="enterDescriptionPlaceholder" style="resize:none;"></textarea>

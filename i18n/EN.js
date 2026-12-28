@@ -60,6 +60,11 @@ window.i18nLangs.en = {
     withPhotoAndVideo: 'Photo + Video',
     
     eventReportForm: 'Event Report Form',
+    severityTitle: 'Environmental severity',
+    severityLow: 'Low',
+    severityMedium: 'Medium',
+    severityHigh: 'High',
+    severityHint: 'Choose a level based on your observation. This is a personal assessment.',
     eventType: 'Event Type',
     description: 'Description',
     pleaseSelect: 'Please Select',

@@ -1,12 +1,29 @@
-﻿name: Unit tests
+name: DiDE checks
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - run: npm ci
-      - run: npm test
+      - name: Check syntax and unit tests
+        run: |
+          node --check public/app.js
+          node --check index.js
+          npm test
+      - name: Build and start the isolated Docker stack
+        run: |
+          node scripts/setup-local.js
+          docker compose -f compose.dide.yml up --build -d --wait --wait-timeout 120
+      - name: Verify registration and the severity lifecycle
+        run: node tests/local-api.js
+      - name: Stop the runner's temporary stack
+        if: always()
+        run: docker compose -f compose.dide.yml down
