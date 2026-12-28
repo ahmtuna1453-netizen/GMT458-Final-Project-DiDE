@@ -23,3 +23,16 @@ test('demo provisioning is opt-in and refuses short passwords before connecting'
   await provisionDemo(null, '');
   await assert.rejects(provisionDemo(null, 'short'), /length/);
 });
+
+test('initial installation checks for existing DiDE tables before running SQL', async () => {
+  const { installEmptyDatabase } = require('../deployment');
+  const calls = [];
+  const pool = { connect: async () => ({
+    query: async sql => { calls.push(sql); return {rows:[{n:5}]}; },
+    release() {}
+  }) };
+  await installEmptyDatabase(pool);
+  assert.ok(calls.some(s => s.includes('pg_tables')));
+  assert.ok(!calls.some(s => s.includes('CREATE TABLE')));
+  assert.equal(calls.at(-1),'COMMIT');
+});
