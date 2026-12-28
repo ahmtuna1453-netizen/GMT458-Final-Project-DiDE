@@ -189,6 +189,18 @@ Display_Attribute=                                 # Column(s) shown in the aggr
 # ── QFIELD SYNC ──
 QFIELD_SYNC_ROOT=                                  # Absolute path to the QField sync folder; leave empty to disable
                                                    # Example: QFIELD_SYNC_ROOT=/var/www/dide/qfield-sync
+
+# Location input, public downloads and licenses
+restrictGNSS=False
+OPEN_DATA=False
+LICENSE_CITIZEN=citizen_license.txt
+LICENSE_EXPERT=expert_license.txt
+LICENSE_SUPERVISOR=expert_license.txt
+
+# Generate a private value per installation. Keep it with the database.
+EMAIL_ENCRYPTION_KEY=<generate-privately>
+# Valid time units may be combined, e.g. days;months;seconds
+EVENT_TYPE_VALIDITY_UNITS=seconds
 ```
 
 > **For Gmail users:** Enable 2-Step Verification in your Google Account, then generate an App Password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) and use it as `SMTP_PASS`.

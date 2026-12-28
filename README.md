@@ -97,4 +97,4 @@ The [GitHub Actions workflow](.github/workflows/unit-tests.yml) installs locked 
 
 [Pull request #7](https://github.com/banbar/GMT458-Final-Project-DiDE/pull/7) proposes the changes from `ahmtuna1453-netizen:2220674024-docker` to `banbar:main`, the upstream default branch. Review and merge belong to the maintainers.
 
-[AI usage reflection](docs/ai-usage.md) · [Original Turkish prompts](docs/prompts.md) · [Original DiDE guide](docs/original-guide.md) · [GPL v3 license](LICENSE)
+[AI reflection, one-page PDF](docs/ai-usage.pdf) · [Text version](docs/ai-usage.md) · [Original Turkish prompts](docs/prompts.md) · [Original DiDE guide](docs/original-guide.md) · [GPL v3 license](LICENSE)
