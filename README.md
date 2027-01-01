@@ -2,7 +2,7 @@
 
 GMT458 Web GIS final project · Student 2220674024 · Hacettepe University
 
-[Open the live map](https://gmt458-final-project-dide-7l7g.onrender.com/) · [Service health](https://gmt458-final-project-dide-7l7g.onrender.com/health) · [GitHub Actions](https://github.com/ahmtuna1453-netizen/GMT458-Final-Project-DiDE/actions/workflows/unit-tests.yml) · [Upstream pull request #7](https://github.com/banbar/GMT458-Final-Project-DiDE/pull/7)
+[Download the six-page report](docs/2220674024-DiDE-Final.pdf) · [Open the live map](https://gmt458-final-project-dide-7l7g.onrender.com/) · [Service health](https://gmt458-final-project-dide-7l7g.onrender.com/health) · [GitHub Actions](https://github.com/ahmtuna1453-netizen/GMT458-Final-Project-DiDE/actions/workflows/unit-tests.yml) · [Upstream pull request #7](https://github.com/banbar/GMT458-Final-Project-DiDE/pull/7)
 
 A person reporting a waste pile on campus can now say how serious it looks. DiDE stores the chosen level with the point, displays it on the map and restores it when the author edits the report. This extension gives a supervisor a consistent first cue when deciding which observations to review. The reporter's judgement is subjective. The application does not estimate physical hazard or validate the report automatically.
 
