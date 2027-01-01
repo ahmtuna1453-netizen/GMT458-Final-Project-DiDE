@@ -1,27 +1,26 @@
 # AI use in my DiDE project
 
-## My experience
+## Where I needed help
 
-I found this project difficult. I could not have completed the implementation on my own without AI assistance. I still gained a lot of practical experience, especially while trying to understand why I could see the legend but could not add an observation.
+I had already forked DiDE and started it in Docker, but I was unsure what to add. I asked for a project idea and step-by-step help. We settled on a question a reporter could answer when placing a point on the map. How serious does this problem look?
 
-I used ChatGPT and Codex to explore the existing code, develop the severity field, configure Docker and Render, run tests and prepare documentation. The assistant also edited the files and ran commands on my computer. I needed help interpreting the results and deciding what to try next.
+The hardest part for me was getting from a working map to a saved report. I relied on ChatGPT and Codex for explanations, code changes, automated tests, deployment and help drafting the report. I needed that support to finish, and I gained practical experience by following the project from localhost to a public URL.
 
-## What I learned from the problems
+## What went wrong and what I learned
 
-**The local and original sites have separate databases.** My account on the original site did not work on localhost. A local test account and a local inbox made it possible to test both sign-in and email confirmation without changing the original site.
+**I could see the colours, but where was the choice?** The legend showed Low, Medium and High. The selector was inside the report form. To test it, a signed-in reporter had to click inside the campus boundary, choose a level and save. The browser test initially opened a different marker. Matching the event ID after reloading confirmed that the same report still showed High.
 
-**A legend alone cannot prove that a value was saved.** The test selected High, sent the report and opened it again after reloading. At first the automated test clicked a different point. Selecting the marker by its event ID made the check reliable.
+**Why did my usual login fail?** I expected my original DiDE account to work on localhost. The two installations use separate databases. A local test account let me try the form. Mailpit also made it possible to follow a new account’s verification link without sending email outside the computer.
 
-**A working local installation can hide missing setup steps.** Render stopped because a required location setting was missing. A clean Docker test also caught an attempt to create the user before a database column existed. The fixes set the hosting defaults and moved the user setup after the database changes.
+**Why did a clean installation fail?** My local database already had a column called `dependent_company`. On GitHub the setup tried to add the test user before creating that column. Moving account creation after the database setup fixed the problem. This showed me why testing on a fresh database matters when someone else will run the project.
 
-AI helped me get past these problems. The most useful experience was learning to check what actually happened at each step.
+I now check which server I am using, which account I signed in with and which record I reopened. Those three checks made the biggest difference for me.
 
-## Prompts from the conversation
+## Selected prompts, paraphrased in Turkish
 
-- “mesela çevresel önem düzeyini nasıl ekleyeceğim”
-- “localhost kullandığımız için giriş yapma ve kayıt olma gibi bir işlem yapamıyoruz test için bir kullanıcı ekleyebilir miyiz giriş yapılabilir bir şekilde olsun”
-- “siteyi yayınlayıp yeni bir kullanıcı oluşturalım site üzerinden ve bu kullanıcı bunları yapabiliyor mu deneyelim”
-- “render ile yapalım”
-- “ödevi bitirecek formata getirebilir misin”
+- DiDE projesini Docker’da çalıştırdım. Bir özellik seçmeme ve adım adım ilerlememe yardımcı olur musun?
+- Haritanın sağ altında üç renk görüyorum. Çevresel önem düzeyini nereden seçebilirim?
+- Yerel sürümde giriş yapabilmek için bir test hesabı oluşturabilir miyiz?
+- Render’da yayımladıktan sonra kayıt eklemeyi nasıl test edebiliriz?
 
-I supplied my personal assessment in Turkish. The assistant helped write and translate this summary. [Further prompts](prompts.md)
+I described my experience in Turkish. AI helped me draft and translate this reflection. [Selected original prompts](prompts.md)

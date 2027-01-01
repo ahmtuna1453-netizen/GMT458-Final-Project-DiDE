@@ -18,7 +18,21 @@ These are illustrative examples. The level, description and location should be r
 
 **On the [live site](https://gmt458-final-project-dide-7l7g.onrender.com/)** open the red test point on the campus map. The popup identifies the level in words. Public viewing follows the existing event-type permissions. Writing requires a verified account. The hosted instance has a private test account. No passwords are published in this repository. To test the entire workflow independently, run the Docker setup below.
 
-**On a new computer** install Docker with Compose v2, Node.js 22 and Git. In a terminal, run these commands in order.
+### Start with the packaged image
+
+[Download the Docker ZIP for Linux AMD64](https://github.com/ahmtuna1453-netizen/GMT458-Final-Project-DiDE/releases/download/v1.0.0-gmt458/2220674024-DiDE-Docker.zip) · [Release notes](https://github.com/ahmtuna1453-netizen/GMT458-Final-Project-DiDE/releases/tag/v1.0.0-gmt458)
+
+The package includes the web image, setup script, database schema and campus boundary. With Docker Compose v2 and Node.js 22 installed, extract the ZIP. Open a terminal in the folder containing `dide-web.tar`. Run the following commands. Docker downloads the database and inbox images on first use.
+
+```sh
+docker load -i dide-web.tar
+node scripts/setup-local.js
+docker compose -f compose.dide.yml up -d --wait
+```
+
+### Build from source instead
+
+For the source build, install Git as well and run these commands in a separate folder. Choose one installation method to avoid port conflicts.
 
 ```sh
 git clone --branch 2220674024-docker --single-branch https://github.com/ahmtuna1453-netizen/GMT458-Final-Project-DiDE.git
@@ -26,6 +40,8 @@ cd GMT458-Final-Project-DiDE
 node scripts/setup-local.js
 docker compose -f compose.dide.yml up -d --build --wait
 ```
+
+### Test either installation
 
 1. Open [localhost:3000](http://localhost:3000). Choose TR or EN. If a location prompt appears, the campus exercise also works by clicking the map.
 2. Open **Giriş / Login**. Use `dide_demo` and the value of `DIDE_DEMO_PASSWORD` in your newly generated private `.env`. The script keeps existing settings. Each installation uses independent credentials.
@@ -91,10 +107,10 @@ All 480 requests passed. At ten threads the 95th percentile was 9 ms and the max
 
 The hosted service uses Node, `npm ci`, `npm start` and a separate Render PostgreSQL database with PostGIS. The [HTTPS endpoint](https://gmt458-final-project-dide-7l7g.onrender.com/health) checks that the event table and severity column are accessible. On the live map, a verified test user created event 1 as High and reopened it after refresh. The point is clearly labelled as a test. [Hosting settings and limitations](docs/hosting.md).
 
-The [GitHub Actions workflow](.github/workflows/unit-tests.yml) installs locked dependencies, checks JavaScript syntax, runs unit tests, builds the Docker image, starts a clean stack and checks registration and event persistence. Render follows `2220674024-docker` in **After CI Checks Pass** mode. The [successful clean run](https://github.com/ahmtuna1453-netizen/GMT458-Final-Project-DiDE/actions/runs/52315886190) preceded the first successful automatic deployment. The optional browser and performance tests run separately.
+The [GitHub Actions workflow](.github/workflows/unit-tests.yml) installs locked dependencies, checks JavaScript syntax, runs unit tests, builds the Docker image, starts a clean stack and checks registration and event persistence. Render follows `2220674024-docker` in **After CI Checks Pass** mode. The [successful clean run](https://github.com/ahmtuna1453-netizen/GMT458-Final-Project-DiDE/actions/runs/52315886190) preceded the first successful automatic deployment. The optional browser and performance tests run separately. When a tag such as `v1.0.0-gmt458` is pushed to this fork, the workflow packages the tested image with the [startup instructions](docs/START-HERE.txt) and publishes the ZIP on GitHub Releases.
 
 ## Contribution and AI use
 
-[Pull request #7](https://github.com/banbar/GMT458-Final-Project-DiDE/pull/7) proposes the changes from `ahmtuna1453-netizen:2220674024-docker` to `banbar:main`, the upstream default branch. Review and merge belong to the maintainers.
+[Pull request #7](https://github.com/banbar/GMT458-Final-Project-DiDE/pull/7) proposes the changes from `ahmtuna1453-netizen:2220674024-docker` to `banbar:main`, the upstream default branch. Review and merge belong to the maintainers. [Notes on the two automated security findings](docs/hosting.md#security-review-for-pull-request-7).
 
-[AI reflection, one-page PDF](docs/ai-usage.pdf) · [Text version](docs/ai-usage.md) · [Original Turkish prompts](docs/prompts.md) · [Original DiDE guide](docs/original-guide.md) · [GPL v3 license](LICENSE)
+[AI reflection, one-page PDF](docs/ai-usage.pdf) · [Text version](docs/ai-usage.md) · [Selected original prompts](docs/prompts.md) · [Assignment review in Turkish](images/ss/project-review.jpg) · [Original DiDE guide](docs/original-guide.md) · [GPL v3 license](LICENSE)

@@ -158,7 +158,7 @@ VERIFY_EMAIL_TEXT=terms_conditions.html            # HTML file displayed during 
 SMTP_HOST=smtp.gmail.com                           # SMTP server hostname
 SMTP_PORT=587
 SMTP_USER=your@gmail.com                           # Enter Sender email address
-SMTP_PASS=<set-privately>                             # SMTP password or Gmail App Password  Example: SMTP_PASS=abcdefghijklmnop
+# Supply SMTP_PASS privately through your environment when enabling SMTP.
 SMTP_FROM_NAME=DiDe                                # Display name shown in the From field of outgoing emails
 SMTP_FROM_EMAIL=your@gmail.com                     # Enter the same Sender email address
 
