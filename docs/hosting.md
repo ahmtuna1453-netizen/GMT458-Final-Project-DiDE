@@ -10,15 +10,24 @@ The service uses [Render Web Services](https://render.com/docs/web-services), th
 | Deploy trigger | [After CI Checks Pass](https://render.com/docs/deploys#automatic-deploys) |
 | `DATABASE_URL` | Internal connection string for this project's Render database |
 | `JWT_SECRET`, `EMAIL_ENCRYPTION_KEY` | Two independent generated secrets. Keep the email key stable. Use 32–128 characters with both letters and digits. |
+| `DIDE_CLASSROOM_SIGNUP` | `true` on the hosted classroom map. Default off. Requires no configured mail transport and no allowed-domain restriction. |
 | `DIDE_DEMO_PASSWORD` | Optional private classroom test password. Use a unique random value with upper and lower case, a digit and a symbol, at least 16 characters and at most 72 bytes. |
 
 [Deployment defaults](../deployment.js) select the Hacettepe boundary, allow manual map clicks and use the HTTPS service origin. Render provides the public certificate for the onrender.com domain. Do not put connection strings, local settings or passwords in Git, screenshots or the PR.
 
 The demo option creates only the ordinary `dide_demo` reporter and a public point type. To rotate its password change the private variable and redeploy. Only the active, verified, non-2FA demo identity at the reserved example.invalid address follows that setting. Removing the variable stops provisioning. It does not delete the account. Deactivate the reporter if retiring the demo.
 
+## Classroom accounts
+
+Use **Kayıt Ol / Sign Up**, choose a nickname and a unique password, then confirm the password. The map opens after registration. Only submit synthetic campus observations. Classmates can see the pin and description. Avoid personal details, real names, home locations and personal photos. Email recovery is unavailable.
+
+[Registration](../classroom.js) creates a regular user with a separate classroom marker. Its email is null and both verification flags remain false. The server accepts no role or email supplied by the client. A classroom account can submit a public point type and edit or delete its own reports. The server limits sign-up attempts per address and per process. These limits reset on restart. Use this option only on an isolated teaching instance with public test data. Disabling it also disables sign-in for these accounts. Existing email accounts still require verification.
+
+To reproduce the no-mail mode locally, first follow the Docker setup in the [README](../README.md). Then run `docker compose -f compose.dide.yml -f compose.classroom.yml up -d --wait`. The [classroom integration test](../tests/classroom-api.js) runs with `node tests/classroom-api.js` on an isolated local instance. The regular Compose setup uses Mailpit and keeps the classroom endpoint closed.
+
 ## Email and persistence
 
-Local Compose uses a loopback-only Mailpit inbox. Public registration is unavailable until a sender is configured. [Free Render services block standard SMTP ports](https://render.com/articles/can-i-send-email-over-smtp-from-render). For hosted email, configure `RESEND_API_KEY` and `SMTP_FROM_EMAIL` from an authorised, verified sender. The application can then use the [Resend HTTPS endpoint](https://resend.com/docs/api-reference/emails/send-email). Verify the full flow with a controlled mailbox before inviting users. The live test used an explicitly provisioned reporter.
+Local Compose uses a loopback-only Mailpit inbox. Email-based registration requires a sender. The classroom map uses the username-only option above. [Free Render services block standard SMTP ports](https://render.com/articles/can-i-send-email-over-smtp-from-render). For hosted email, configure `RESEND_API_KEY` and `SMTP_FROM_EMAIL` from an authorised, verified sender. The application can then use the [Resend HTTPS endpoint](https://resend.com/docs/api-reference/emails/send-email). Verify the full flow with a controlled mailbox before inviting users. The original map demonstration used an explicitly provisioned reporter.
 
 The [free service](https://render.com/docs/free) can sleep when idle, so the first request can take longer. Its filesystem is ephemeral. Media files can disappear after a restart or deployment. The point attributes are stored in PostgreSQL. The current free database is scheduled to expire on **21 January 2027**. Back up the database before then if the project must remain available. The reproducible Docker setup is independent of that date.
 

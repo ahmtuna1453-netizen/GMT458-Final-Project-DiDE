@@ -38,6 +38,10 @@ The following excerpts preserve the wording and spelling of selected messages fr
 
 > neyi bekliyoruz anlamadım ben deploya basınca ne olacak
 
+### Allowing other students to add points
+
+> şehir seçimini ve aylık liderlik tablosunu boşver önemli değil bizim sitemize de kayıt olup nokta yüklemek için bişey ekle
+
 ### Reviewing the assignment
 
 > ne yapacağız ödevde kalan şeyleri söyler misin

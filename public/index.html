@@ -318,6 +318,7 @@
        böylece login formu / olay formu / yanlış panel bir anlığına görünmez.
        app.js reflectAuth() sonunda bu sınıfı kaldırır. */
     html.auth-pending main,
+    html.auth-pending #btn-open-register,
     html.auth-pending #btn-open-login,
     html.auth-pending #btn-logout{ visibility:hidden !important; }
   </style>
@@ -366,6 +367,7 @@
         <button id="btn-theme-toggle" class="icon-btn" type="button" aria-label="Theme"></button>
         <span id="whoami" class="hidden"></span>
         <span id="user-mode-badge" class="user-mode-badge hidden"></span>
+        <button id="btn-open-register" type="button" class="btn primary hidden" data-i18n="signUp">Sign Up</button>
         <button id="btn-open-login" class="btn" data-i18n="login">Login</button>
         <button id="btn-logout" class="btn hidden" data-i18n="logout">Logout</button>
       </div>
@@ -404,8 +406,8 @@
         </div>
         <button id="btn-login" class="btn primary" style="margin-top:10px;" data-i18n="login">Login</button>
         <p class="muted" id="mail-disabled" data-i18n="mailDisabled" hidden>Email verification is unavailable. Use an existing account.</p>
-        <div class="muted" style="margin-top:8px;">
-          <a href="#" id="goto-forgot" data-i18n="forgotPassword">Forgot Password?</a> •
+        <div class="muted" id="signup-links" style="margin-top:8px;">
+          <span id="recovery-link"><a href="#" id="goto-forgot" data-i18n="forgotPassword">Forgot Password?</a> • </span>
           <span data-i18n="dontHaveAccount">Don't have an account?</span> <a href="#" id="toggle-register" data-i18n="signUp">Sign Up</a>
         </div>
       </section>
@@ -413,21 +415,31 @@
       <!-- REGISTER -->
       <section id="register-card" class="card hidden">
         <div class="card-title-line">
-          <button class="back-btn" type="button" data-i18n-title="back" onclick="document.getElementById('register-card').classList.add('hidden');document.getElementById('login-card').classList.remove('hidden');">
+          <button class="back-btn" type="button" data-i18n-title="back" onclick="document.getElementById('toggle-login').click();">
             <img src="/back.svg" data-i18n-alt="back" />
           </button>
           <h3 style="margin:0;" data-i18n="signUp">Sign Up</h3>
         </div>
-        <div id="register-error" class="error hidden"></div>
+        <div id="classroom-intro" class="signup-note hidden">
+          <strong data-i18n="classroomIntro"></strong>
+          <div data-i18n="classroomPrivacy"></div>
+        </div>
+        <div id="register-error" role="alert" class="error hidden"></div>
         <div id="allowed-domain" class="muted hidden"></div>
         <label for="reg-username" data-i18n="username">Username</label>
-        <input id="reg-username" type="text" data-i18n-placeholder="usernamePlaceholder" autocomplete="off" />
+        <input id="reg-username" type="text" data-i18n-placeholder="usernamePlaceholder" autocomplete="username" autocapitalize="none" spellcheck="false" />
+        <div id="classroom-username" class="signup-hint hidden" data-i18n="classroomUsername"></div>
         <label for="reg-email" data-i18n="email">Email</label>
         <input id="reg-email" type="email" placeholder="example@domain.com" autocomplete="off" />
         <label for="reg-pass" data-i18n="password">Password</label>
         <div class="input-wrap">
           <input id="reg-pass" type="password" data-i18n-placeholder="weakPasswordPlaceholder" autocomplete="new-password" />
           <button type="button" class="eye-btn" data-eye="reg-pass" title="Show/Hide">👁</button>
+        </div>
+        <div id="classroom-confirm" class="hidden">
+          <div id="classroom-policy" class="signup-hint" data-i18n="classroomPassword"></div>
+          <label for="reg-repeat" data-i18n="classroomRepeat">Repeat password</label>
+          <input id="reg-repeat" type="password" autocomplete="new-password" />
         </div>
         <!-- İsim isteğe bağlıdır (boş bırakılabilir); soyisim alanı kaldırıldı -->
         <label for="reg-name" data-i18n="firstName">First Name</label>

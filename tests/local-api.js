@@ -14,6 +14,7 @@ const post = (path, body, authorization = '', method = 'POST') => fetch(base + p
 
 async function main() {
   assert.equal((await post('/api/submit_olay', {})).status, 401);
+  assert.equal((await post('/api/auth/classroom',{username,password})).status,403);
   const signup = await post('/api/auth/register', { username, password, email });
   if (!signup.ok) throw new Error('Sign-up failed ' + signup.status + ' ' + (await signup.json()).error);
   const login = () => post('/api/auth/login', { usernameOrEmail: username, password });

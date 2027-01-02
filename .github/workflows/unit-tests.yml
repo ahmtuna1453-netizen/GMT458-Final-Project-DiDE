@@ -24,6 +24,10 @@ jobs:
           docker compose -f compose.dide.yml up --build -d --wait --wait-timeout 120
       - name: Verify registration and the severity lifecycle
         run: node tests/local-api.js
+      - name: Test opt-in classroom registration, point creation and ownership
+        run: |
+          docker compose -f compose.dide.yml -f compose.classroom.yml up -d --wait --wait-timeout 120
+          node tests/classroom-api.js
       - name: Show startup diagnostics if the stack fails
         if: failure()
         run: docker compose -f compose.dide.yml logs --tail=30 web
@@ -38,7 +42,7 @@ jobs:
           docker image save -o "$dest/dide-web.tar" dide-web:local
           sed '/^    build: \.$/d' compose.dide.yml > "$dest/compose.dide.yml"
           cp docs/START-HERE.txt "$dest/"
-          cp --parents LICENSE scripts/setup-local.js docs/initial_setup/1_database_tables.sql \
+          cp --parents LICENSE compose.classroom.yml scripts/setup-local.js docs/initial_setup/1_database_tables.sql \
             case_study/Hacettepe/existing_data/boundary.geojson "$dest/"
           cd "$dest"
           docker compose --env-file "$GITHUB_WORKSPACE/.env" -f compose.dide.yml config --quiet

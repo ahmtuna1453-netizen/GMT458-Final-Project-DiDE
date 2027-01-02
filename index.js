@@ -21,6 +21,7 @@ const multer = require('multer');
 const mimeTypes = require('mime-types');
 
 
+const classroom = require('./classroom');
 const app = express();
 
 /* ===================== GENEL ===================== */
@@ -660,6 +661,7 @@ const databaseReady = ensureDbConnectionWithRetry()
       await installEmptyDatabase(pool);
     }
     await ensureOlaylarSchema();
+    await pool.query('ALTER TABLE public.users ADD COLUMN IF NOT EXISTS classroom_account boolean NOT NULL DEFAULT false');
     await ensureDbSqlHelpers();
   })
   .then(async () => {
@@ -804,6 +806,9 @@ if (process.env.RESEND_API_KEY && process.env.SMTP_FROM_EMAIL) {
     auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } : undefined,
   });
 }
+const CLASSROOM_SIGNUP = classroom.signupAvailable(process.env, Boolean(transporter), ALLOWED_EMAIL_DOMAINS);
+const allowSignup = classroom.limiter(8, 100, 10 * 60 * 1000);
+const allowClassroomReport = classroom.limiter(12, 150, 60 * 1000);
 const MAIL_FROM = `"${process.env.SMTP_FROM_NAME || 'DiDE'}" <${process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER}>`;
 
 
@@ -2169,7 +2174,7 @@ function _detectLang(req) {
     if (al === lang || al.startsWith(lang)) return lang;
   }
   // body.lang
-  if (req.body?.lang && supported.includes(req.body.lang.toLowerCase())) {
+  if (typeof req.body?.lang === 'string' && supported.includes(req.body.lang.toLowerCase())) {
     return req.body.lang.toLowerCase();
   }
   // default
@@ -2534,7 +2539,7 @@ async function requireAuth(req, res, next) {
     let u = getCachedUser(payload.sub);
     if (!u) {
       const { rows } = await pool.query(
-        `SELECT id, username, role, email, COALESCE(solver,false) AS solver, COALESCE(is_active,true) AS is_active
+        `SELECT id, username, role, email, classroom_account, email_verified, COALESCE(solver,false) AS solver, COALESCE(is_active,true) AS is_active
          FROM users WHERE id=$1`,
         [payload.sub]
       );
@@ -2546,11 +2551,11 @@ async function requireAuth(req, res, next) {
       if (u.is_active) setCachedUser(payload.sub, u);
     }
 
-    if (!u.is_active) {
+    if (!u.is_active || (u.classroom_account && !classroom.canSignIn(u, CLASSROOM_SIGNUP))) {
       res.clearCookie('token', cookieOpts(0, req));
       return res.status(403).json({ error: 'user_inactive', message: getErrorMessage(req, 'user_inactive') });
     }
-    req.user = { id: u.id, username: u.username, role: u.role, email: decryptEmail(u.email), solver: (u.solver === true) };
+    req.user = { id: u.id, username: u.username, role: u.role, email: decryptEmail(u.email), solver: (u.solver === true), classroom: u.classroom_account === true };
     next();
   } catch {
     res.clearCookie('token', cookieOpts(0, req));
@@ -2572,13 +2577,13 @@ async function tryAuth(req, _res, next) {
     const payload = jwt.verify(t, JWT_SECRET);
 
     const { rows } = await pool.query(
-      `SELECT id, username, role, email, COALESCE(solver,false) AS solver, COALESCE(is_active,true) AS is_active
+      `SELECT id, username, role, email, classroom_account, email_verified, COALESCE(solver,false) AS solver, COALESCE(is_active,true) AS is_active
        FROM users WHERE id=$1`,
       [payload.sub]
     );
-    if (rows.length && rows[0].is_active) {
+    if (rows.length && rows[0].is_active && (!rows[0].classroom_account || classroom.canSignIn(rows[0], CLASSROOM_SIGNUP))) {
       const u = rows[0];
-      req.user = { id: u.id, username: u.username, role: u.role, email: decryptEmail(u.email), solver: (u.solver === true) };
+      req.user = { id: u.id, username: u.username, role: u.role, email: decryptEmail(u.email), solver: (u.solver === true), classroom: u.classroom_account === true };
     }
   } catch {
     
@@ -4194,6 +4199,7 @@ app.get('/api/config', (_req, res) => {
 
   res.json({
     mailEnabled: Boolean(transporter),
+    classroomSignup: CLASSROOM_SIGNUP,
     siteTitle: process.env.SITE_TITLE,
     siteLogoUrl: process.env.SITE_LOGO_URL,
     allowedDomains: ALLOWED_EMAIL_DOMAINS.length > 0 ? ALLOWED_EMAIL_DOMAINS : null,
@@ -4266,6 +4272,24 @@ async function failIfAnyDuplicate(usernameRaw, emailRaw) {
     throw err;
   }
 }
+
+// Username-only signup is isolated from the existing email verification flow.
+app.post('/api/auth/classroom', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const fail = (status, error) => res.status(status).json({ error, message: getErrorMessage(req, error) });
+  if (!CLASSROOM_SIGNUP) return fail(403, 'forbidden');
+  if (!allowSignup(req.ip)) return fail(429, 'classroomLimit');
+  const invalid = classroom.validate(req.body, isStrongPassword);
+  if (invalid) return fail(400, invalid);
+  try {
+    const u = await classroom.createReporter(pool, req.body.username, req.body.password);
+    if (!u) return fail(409, 'usernameTaken');
+    return res.status(201).json({ ok:true, token:signToken(u), token_type:'Bearer', user:u });
+  } catch (err) {
+    console.error('classroom registration failed', err.code || 'server error');
+    return fail(500, 'sunucu_hatasi');
+  }
+});
 
 app.post('/api/auth/register', async (req, res) => {
   if (!transporter) {
@@ -4438,7 +4462,7 @@ app.post('/api/auth/login', async (req, res) => {
     // Kullanıcı adı ile ya da e-posta ile giriş: e-posta şifrelenip şifreli sütunla karşılaştırılır.
     const [encIn, plainIn] = emailMatchParams(input);
     const { rows } = await pool.query(
-      `SELECT id, username, password_hash, role, email, email_verified,
+      `SELECT id, username, password_hash, role, email, email_verified, classroom_account,
               two_factor_enabled, two_factor_secret, two_factor_norm_hash,
               COALESCE(is_active,true) AS is_active
        FROM users
@@ -4475,7 +4499,7 @@ app.post('/api/auth/login', async (req, res) => {
         } catch {}
       }
     }
-    if (!u.email_verified) return res.status(403).json({ error: 'emailNotVerified', message: getErrorMessage(req, 'emailNotVerified') });
+    if (!classroom.canSignIn(u, CLASSROOM_SIGNUP)) return res.status(403).json({ error: 'emailNotVerified', message: getErrorMessage(req, 'emailNotVerified') });
 
     if (u.two_factor_enabled) {
       if (!u.two_factor_secret) return res.status(401).json({ error: 'totp_gerekli', message: getErrorMessage(req, 'totp_gerekli') });
@@ -4750,9 +4774,9 @@ app.get('/api/event_types', requireAuth, async (req, res) => {
              is_point, is_line, is_polygon,
              COALESCE(time_dependent, false) AS time_dependent, valid_time
       FROM event_type 
-      WHERE COALESCE(active,true)=true 
+      WHERE COALESCE(active,true)=true AND (NOT $1::boolean OR ("public_" AND is_point))
       ORDER BY event_type_id
-    `);
+    `, [req.user.classroom]);
     res.json(r.rows);
   } catch (e) {
     console.error('GET /api/event_types error:', e);
@@ -4813,10 +4837,10 @@ app.get('/api/events_all', tryAuth, async (req, res) => {
         ((o.created_by_id = $1) OR (o.created_by_name = $2)) AS is_mine
       FROM event o
       LEFT JOIN event_type l ON l.event_type_id = o.event_type
-      WHERE COALESCE(o.active, true) = true
+      WHERE COALESCE(o.active, true) = true AND (NOT $4::boolean OR l."public_")
       ORDER BY o.event_id DESC
       `,
-      [myId, myUser, myId]
+      [myId, myUser, myId, !!req.user?.classroom]
     );
 
     let rows = r.rows.map((row) => {
@@ -6093,6 +6117,7 @@ app.post('/api/route', tryAuth, async (req, res) => {
 
 /* =============== QField: GeoJSON =============== */
 app.get('/api/qfield/events', tryAuth, async (req, res) => {
+  if (req.user?.classroom) return res.status(403).json({error:'forbidden'});
   const ALLOW_PUBLIC_EVENTS = String(process.env.SHOW_EVENTS_ON_LOGIN || 'false') === 'true';
   const isAnon = !req.user;
   if (isAnon && !ALLOW_PUBLIC_EVENTS) {
@@ -6151,7 +6176,32 @@ app.get('/api/qfield/events', tryAuth, async (req, res) => {
 
 
 /* ===================== Olay Ekleme / Güncelleme (TEXT JSON) ===================== */
-app.post('/api/submit_olay', requireAuth, async (req, res) => {
+async function checkClassroomPoint(req, res, next) {
+  if (!req.user.classroom) return next();
+  if (!allowClassroomReport(req.user.id)) {
+    return res.status(429).json({ error:'classroomLimit', message:getErrorMessage(req, 'classroomLimit') });
+  }
+  const { event_type, latitude, longitude } = req.body || {};
+  if (req.method === 'POST' || event_type !== undefined) {
+    const id = Number(event_type);
+    const point = Number.isSafeInteger(id) && id > 0 && id <= 2147483647 &&
+      await pool.query('SELECT 1 FROM event_type WHERE event_type_id=$1 AND active AND public_ AND is_point', [id]);
+    if (!point?.rowCount) return res.status(400).json({error:'gecersiz_event_type', message:getErrorMessage(req, 'gecersiz_event_type')});
+    req.body.event_type = id;
+  }
+  if (req.method === 'PATCH' && (latitude !== undefined || longitude !== undefined)) {
+    const lat = Number(latitude), lng = Number(longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat)>90 || Math.abs(lng)>180 ||
+        (BOUNDARY_MODE === 'file' && !(await isInsideBoundary(lng, lat)))) {
+      return res.status(400).json({error:'gecersiz_koordinat', message:getErrorMessage(req, 'gecersiz_koordinat')});
+    }
+    req.body.latitude = lat;
+    req.body.longitude = lng;
+  }
+  next();
+}
+
+app.post('/api/submit_olay', requireAuth, checkClassroomPoint, async (req, res) => {
   try {
     // Solver (olay kapatan) kullanıcılar olay ekleyemez; yalnızca olay kapatabilir.
     if (req.user.role === 'user' && req.user.solver === true) {
@@ -6300,7 +6350,7 @@ app.post('/api/submit_olay', requireAuth, async (req, res) => {
   }
 });
 
-app.patch('/api/event/:id', requireAuth, async (req, res) => {
+app.patch('/api/event/:id', requireAuth, checkClassroomPoint, async (req, res) => {
   const id = +req.params.id;
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'gecersiz_id', message: getErrorMessage(req, 'gecersiz_id') });
 
@@ -6324,8 +6374,8 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
     if (req.user.role === 'admin') {
       allowed = true;
     } else if (req.user.role === 'user') {
-      // Users can update own events + supervisor-created events
-      allowed = isMine || evtRole === 'supervisor';
+      // Classroom reporters edit only their own points.
+      allowed = req.user.classroom ? evt.created_by_id === req.user.id : (isMine || evtRole === 'supervisor');
     } else if (req.user.role === 'supervisor') {
       // Supervisors can update own events + other supervisor events
       allowed = isMine || evtRole === 'supervisor';
@@ -6450,6 +6500,11 @@ app.patch('/api/event/:id', requireAuth, async (req, res) => {
 });
 
 app.delete('/api/event/:id', requireAuth, async (req, res) => {
+  if (req.user.classroom) {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || !(await pool.query('SELECT 1 FROM event WHERE event_id=$1 AND created_by_id=$2', [id,req.user.id])).rowCount)
+      return res.status(403).json({error:'yetkisiz', message:getErrorMessage(req, 'yetkisiz')});
+  }
   const id = +req.params.id;
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'gecersiz_id', message: getErrorMessage(req, 'gecersiz_id') });
 

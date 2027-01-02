@@ -1,0 +1,6 @@
+# Optional username-only registration on a separate classroom installation.
+services:
+  web:
+    environment:
+      SMTP_HOST: ""
+      DIDE_CLASSROOM_SIGNUP: "true"

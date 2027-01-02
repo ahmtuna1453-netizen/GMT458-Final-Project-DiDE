@@ -188,12 +188,7 @@ async function loadAppConfig() {
       config.multimedia = (config.multimedia === true);
       config.contacts = Array.isArray(config.contacts) ? config.contacts : [];
       APP_CONFIG = { ...APP_CONFIG, ...config };
-      const mailNotice = document.getElementById('mail-disabled');
-      const mailLinks = document.getElementById('toggle-register')?.parentElement;
-      if (mailNotice && mailLinks) {
-        mailNotice.hidden = config.mailEnabled !== false;
-        mailLinks.hidden = config.mailEnabled === false;
-      }
+      updateSignupControls();
       console.log('[CONFIG] polygonTable =', APP_CONFIG.polygonTable, '| polygonPk1 =', APP_CONFIG.polygonPk1);
       // HIZ: grid (aggregation layer) GeoJSON'u config gelir gelmez arka planda indirilmeye
       // başlar; olaylar / katmanlar yüklenirken hazır olur (bir kez indirilir, giriş-çıkışta
@@ -8324,6 +8319,10 @@ async function loadOlayTypes() {
         sel.appendChild(opt);
       });
 
+      if (currentUser?.classroom && sel.options.length === 2) {
+        sel.selectedIndex = 1;
+        lastSelectedEventType = sel.value;
+      }
       sel.removeAttribute('size');
       sel.style.height = 'auto';
       sel.style.overflowY = 'visible';
@@ -11982,6 +11981,10 @@ async function submitOlay(){
   const errEl = qs('#error-message'); 
   clearError(errEl);
   const sel = qs('#event_type'); 
+  if (currentUser?.classroom && !sel?.value) {
+    if (sel?.options.length === 2) sel.selectedIndex = 1;
+    else return setError(errEl, t('classroomPointType'));
+  }
   if (sel && sel.value) {
     lastSelectedEventType = sel.value;
   }
@@ -13709,6 +13712,7 @@ function resetRegisterForm(){
   if (f.u) f.u.value = ''; 
   if (f.e) f.e.value = ''; 
   if (f.p) f.p.value = '';
+  qs('#reg-repeat').value = '';
   if (f.n) f.n.value = '';
   clearError(qs('#register-error'));
 }
@@ -13804,7 +13808,8 @@ function reflectAuth(){
       who.textContent = t('greeting', { username: currentUser.username, role: currentUser.role }); 
       show(who); 
     }
-    hide(qs('#btn-open-login')); 
+    hide(qs('#btn-open-register'));
+    hide(qs('#btn-open-login'));
     show(qs('#btn-logout'));
     // Açık veri butonu yalnızca giriş yapılmadan görünür
     try { updateOpenDataButton(); } catch {}
@@ -13847,7 +13852,8 @@ function reflectAuth(){
   } else {
     who && (who.textContent = '');
     hide(who);
-    show(qs('#btn-open-login')); 
+    show(qs('#btn-open-login'));
+    updateSignupControls();
     hide(qs('#btn-logout'));
     try { updateOpenDataButton(); } catch {}
     try { updateContactButton(); } catch {}
@@ -14094,6 +14100,45 @@ async function checkMe(){
   }
 }
 
+async function enterMap(data){
+  if (data.token) saveToken(data.token);
+
+  window.SUPERVISOR_NO_ADD = false;
+  window.FORCE_BLUE_MARKERS = false;
+
+  await checkMe();
+  resetLoginForm();
+  attachMapClickForLoggedIn();
+
+  // HIZ: blur, katmanların (geom / grid / raster) yüklenmesini BEKLEMEDEN hemen kalkar;
+  // katmanlar arka planda AYNI sırayla yüklenir (gridler önceden indirilmiş olduğundan
+  // anında gelir). Raster en sonda: büyük GeoTIFF'ler gridleri bekletmez.
+  const mapEl = document.getElementById('map');
+  if (mapEl) mapEl.classList.remove('blur-background');
+  (async () => {
+    try { await loadGeomLayersForMap(false); } catch(e) { console.warn('[LOGIN] Geom layers reload error:', e); }
+    try { await loadPolygonLayer(); } catch(e) { console.warn('[LOGIN] Polygon layer load error:', e); }
+    try { await loadRasterLayers(map, __geomLayers, 'layer-list'); } catch(e) { console.warn('[LOGIN] Raster layers reload error:', e); }
+  })();
+
+  // Kullanıcı girişinde harita her zaman .env'deki güncel MAP_INITIAL_*
+  // değerlerine göre konumlansın (logout ile simetrik davranış).
+  try {
+    if (map) {
+      const __v = getInitialMapView();
+      map.setMinZoom(__v.minZoom);
+      map.setView([__v.lat, __v.lng], __v.zoom, { animate: false });
+      map.invalidateSize();
+    }
+  } catch(e) {
+    console.warn('[LOGIN] Map could not be centered to config:', e);
+  }
+  // Opener/solver: canlı konum varsa config görünümü yerine kullanıcının konumuna git.
+  try {
+    if (currentUser && currentUser.role === 'user') liveLocationRecenterAfterViewReset();
+  } catch {}
+}
+
 async function login(){
   clearError(qs('#login-error'));
   const usernameOrEmail = qs('#login-user')?.value.trim();
@@ -14134,49 +14179,37 @@ async function login(){
       return;
     }
 
-    if (data.token) saveToken(data.token);
-    
-    window.SUPERVISOR_NO_ADD = false;
-    window.FORCE_BLUE_MARKERS = false;
-    
-    await checkMe();
-    resetLoginForm();
-    attachMapClickForLoggedIn();
-
-    // HIZ: blur, katmanların (geom / grid / raster) yüklenmesini BEKLEMEDEN hemen kalkar;
-    // katmanlar arka planda AYNI sırayla yüklenir (gridler önceden indirilmiş olduğundan
-    // anında gelir). Raster en sonda: büyük GeoTIFF'ler gridleri bekletmez.
-    const mapEl = document.getElementById('map');
-    if (mapEl) mapEl.classList.remove('blur-background');
-    (async () => {
-      try { await loadGeomLayersForMap(false); } catch(e) { console.warn('[LOGIN] Geom layers reload error:', e); }
-      try { await loadPolygonLayer(); } catch(e) { console.warn('[LOGIN] Polygon layer load error:', e); }
-      try { await loadRasterLayers(map, __geomLayers, 'layer-list'); } catch(e) { console.warn('[LOGIN] Raster layers reload error:', e); }
-    })();
-
-    // Kullanıcı girişinde harita her zaman .env'deki güncel MAP_INITIAL_*
-    // değerlerine göre konumlansın (logout ile simetrik davranış).
-    try {
-      if (map) {
-        const __v = getInitialMapView();
-        map.setMinZoom(__v.minZoom);
-        map.setView([__v.lat, __v.lng], __v.zoom, { animate: false });
-        map.invalidateSize();
-      }
-    } catch(e) {
-      console.warn('[LOGIN] Map could not be centered to config:', e);
-    }
-    // Opener/solver: canlı konum varsa config görünümü yerine kullanıcının konumuna git.
-    try {
-      if (currentUser && currentUser.role === 'user') liveLocationRecenterAfterViewReset();
-    } catch {}
-
+    await enterMap(data);
     toast(t('loginSuccessful'), 'success');
   } catch(e) {
     setError(qs('#login-error'), t('loginError') + ': ' + e.message);
   } finally {
     if (btn) btn.disabled = false;
   }
+}
+
+function updateSignupControls() {
+  const classroom = APP_CONFIG.classroomSignup === true;
+  const mail = APP_CONFIG.mailEnabled === true;
+  qs('#btn-open-register')?.classList.toggle('hidden', !classroom || !!currentUser);
+  qs('#mail-disabled')?.toggleAttribute('hidden', mail || classroom);
+  qs('#signup-links')?.toggleAttribute('hidden', !mail && !classroom);
+  qs('#signup-links')?.classList.toggle('classroom-links', classroom);
+  qs('#recovery-link')?.toggleAttribute('hidden', !mail);
+  qs('#register-card')?.classList.toggle('classroom', classroom);
+  for (const id of ['classroom-intro','classroom-username','classroom-confirm'])
+    document.getElementById(id)?.classList.toggle('hidden', !classroom);
+  for (const id of ['reg-email','reg-name']) {
+    document.getElementById(id)?.classList.toggle('hidden', classroom);
+    qs('label[for="' + id + '"]')?.classList.toggle('hidden', classroom);
+  }
+  qs('#btn-open-login').dataset.signup = t('signUp');
+  const action = qs('#btn-register');
+  action.dataset.i18n = classroom ? 'classroomCreate' : 'signUp';
+  action.textContent = t(action.dataset.i18n);
+  const signup = qs('#toggle-register');
+  signup.dataset.i18n = classroom ? 'classroomLink' : 'signUp';
+  signup.textContent = t(signup.dataset.i18n);
 }
 
 async function register(){
@@ -14187,8 +14220,19 @@ async function register(){
   // İsim isteğe bağlıdır (boş bırakılabilir); soyisim artık alınmıyor.
   const name = qs('#reg-name')?.value.trim() || undefined;
 
-  if (!username || !email || !password) 
-    return setError(qs('#register-error'), t('usernameEmailPasswordRequired'));
+  const classroom = APP_CONFIG.classroomSignup === true;
+  const fail = key => {
+    const alert = qs('#register-error');
+    setError(alert, t(key));
+    alert.scrollIntoView({block:'nearest'});
+  };
+  if (classroom) {
+    if (!/^[a-zA-Z0-9_]{3,30}$/.test(username)) return fail('classroomUsername');
+    if (!isStrongPassword(password) || new TextEncoder().encode(password).length > 72) return fail('classroomPassword');
+    if (password !== qs('#reg-repeat').value) return fail('passwordsDoNotMatch');
+  } else if (!username || !email || !password) {
+    return fail('usernameEmailPasswordRequired');
+  }
   // Kullanıcı adında boşluk olamaz
   if (/\s/.test(username))
     return setError(qs('#register-error'), t('usernameNoSpaces'));
@@ -14198,18 +14242,29 @@ async function register(){
   const btn = qs('#btn-register'); 
   if (btn) btn.disabled = true;
   try {
-    const r = await fetch('/api/auth/register', {
+    const r = await fetch(classroom ? '/api/auth/classroom' : '/api/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, email, password, name, lang: getLanguage() })
+      body: JSON.stringify(classroom ? {username, password, lang:getLanguage()} : { username, email, password, name, lang: getLanguage() })
     });
     const data = await r.json().catch(() => ({}));
 
     if (!r.ok) {
+      if (classroom && ['classroomLimit','classroomFields','usernameTaken','classroomUsername','classroomPassword'].includes(data.error)) return fail(data.error);
       setError(qs('#register-error'), data.message || data.error || t('registrationFailed'));
       return;
     }
 
+    if (classroom) {
+      resetRegisterForm();
+      await enterMap(data);
+      if (!currentUser) {
+        qs('#login-user').value = username;
+        return setError(qs('#login-error'), t('loginFailed'));
+      }
+      toast(t('classroomReady'), 'success', 7500);
+      return;
+    }
     alert(t('registrationSuccessfulCheckEmail'));
     resetRegisterForm();
     hide(qs('#register-card')); 
@@ -14545,6 +14600,14 @@ qs('#btn-forgot-reset')?.addEventListener('click', async () => {
   }
 });
 
+qs('#btn-open-register')?.addEventListener('click', () => {
+  if (currentUser || !APP_CONFIG.classroomSignup) return;
+  qs('#toggle-register').click();
+  pushOverlayState('register-card');
+});
+qs('#reg-repeat')?.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing) qs('#btn-register').click();
+});
 qs('#toggle-register')?.addEventListener('click', (e) => {
   e.preventDefault();
   resetLoginForm();
@@ -15458,7 +15521,7 @@ async function updateUIWithNewLanguage() {
   if (newTypeName) newTypeName.placeholder = t('newEventTypeNamePlaceholder');
   
   const btnOpenLogin = document.querySelector('#btn-open-login');
-  if (btnOpenLogin) btnOpenLogin.textContent = t('login');
+  if (btnOpenLogin) { btnOpenLogin.textContent = t('login'); btnOpenLogin.dataset.signup = t('signUp'); }
   
   const btnLogout = document.querySelector('#btn-logout');
   if (btnLogout) btnLogout.textContent = t('logout');
@@ -15487,7 +15550,7 @@ async function updateUIWithNewLanguage() {
   if (btnLogin) btnLogin.textContent = t('login');
   
   const toggleRegister = document.querySelector('#toggle-register');
-  if (toggleRegister) toggleRegister.textContent = t('dontHaveAccount');
+  if (toggleRegister) toggleRegister.textContent = t(APP_CONFIG.classroomSignup ? 'classroomLink' : 'signUp');
   
   const gotoForgot = document.querySelector('#goto-forgot');
   if (gotoForgot) gotoForgot.textContent = t('forgotPassword');
@@ -15504,10 +15567,10 @@ async function updateUIWithNewLanguage() {
   });
   
   const btnRegister = document.querySelector('#btn-register');
-  if (btnRegister) btnRegister.textContent = t('register');
+  if (btnRegister) btnRegister.textContent = t(APP_CONFIG.classroomSignup ? 'classroomCreate' : 'signUp');
   
   const toggleLogin = document.querySelector('#toggle-login');
-  if (toggleLogin) toggleLogin.textContent = t('alreadyHaveAccount');
+  if (toggleLogin) toggleLogin.title = t('login');
   
   const forgotCard = document.querySelector('#forgot-card h2');
   if (forgotCard) forgotCard.textContent = t('passwordReset');

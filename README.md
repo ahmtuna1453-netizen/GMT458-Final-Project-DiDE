@@ -16,11 +16,11 @@ These are illustrative examples. The level, description and location should be r
 
 ## Try the project
 
-**On the [live site](https://gmt458-final-project-dide-7l7g.onrender.com/)** open the red test point on the campus map. The popup identifies the level in words. Public viewing follows the existing event-type permissions. Writing requires a verified account. The hosted instance has a private test account. No passwords are published in this repository. To test the entire workflow independently, run the Docker setup below.
+**On the [live site](https://gmt458-final-project-dide-7l7g.onrender.com/)** choose **Kayıt Ol / Sign Up** in the header or under **Giriş / Login**. Choose a nickname, enter a unique password twice and open the map. Click inside the campus, select a level and submit a test observation. Points are public. Avoid personal details. Classroom accounts use no email and have no email recovery. [Account settings and local testing](docs/hosting.md#classroom-accounts).
 
 ### Start with the packaged image
 
-[Download the Docker ZIP for Linux AMD64](https://github.com/ahmtuna1453-netizen/GMT458-Final-Project-DiDE/releases/download/v1.0.0-gmt458/2220674024-DiDE-Docker.zip) · [Release notes](https://github.com/ahmtuna1453-netizen/GMT458-Final-Project-DiDE/releases/tag/v1.0.0-gmt458)
+[Download the Docker ZIP for Linux AMD64](https://github.com/ahmtuna1453-netizen/GMT458-Final-Project-DiDE/releases/download/v1.1.0-gmt458/2220674024-DiDE-Docker.zip) · [Release notes](https://github.com/ahmtuna1453-netizen/GMT458-Final-Project-DiDE/releases/tag/v1.1.0-gmt458)
 
 The package includes the web image, setup script, database schema and campus boundary. With Docker Compose v2 and Node.js 22 installed, extract the ZIP. Open a terminal in the folder containing `dide-web.tar`. Run the following commands. Docker downloads the database and inbox images on first use.
 
@@ -83,7 +83,7 @@ Jiang, Bregt and Kooistra [2] report perceived benefits of combining informal en
 
 **Data limitation.** For compatibility, old records and new submissions without a level receive Medium. This makes a historical default indistinguishable from a deliberate Medium rating. A future migration could record whether the reporter explicitly selected a value. The feature covers the interactive point reporting path. Batch import, QField and polygon classification were outside the scope of the new selector.
 
-Run `npm ci` and `npm test` for the eight unit checks. With a fresh local stack running, `node tests/local-api.js` verifies email confirmation, rejection of unverified login, single-use links, login and the event lifecycle. For the browser test, install Chromium with `npx playwright install chromium` and run `npx playwright test tests/map.spec.js`. These integration tests create synthetic local data. Run them on a test installation.
+Run `npm ci` and `npm test` for the 12 unit checks. On an isolated local stack, `node tests/local-api.js` checks email verification and point persistence. The [classroom test](tests/classroom-api.js) checks username-only sign-up and ownership in [no-mail mode](docs/hosting.md#classroom-accounts). For the map test, install Chromium with `npx playwright install chromium` and run `npx playwright test tests/map.spec.js`.
 
 ## Performance with Apache JMeter
 
@@ -107,7 +107,7 @@ All 480 requests passed. At ten threads the 95th percentile was 9 ms and the max
 
 The hosted service uses Node, `npm ci`, `npm start` and a separate Render PostgreSQL database with PostGIS. The [HTTPS endpoint](https://gmt458-final-project-dide-7l7g.onrender.com/health) checks that the event table and severity column are accessible. On the live map, a verified test user created event 1 as High and reopened it after refresh. The point is clearly labelled as a test. [Hosting settings and limitations](docs/hosting.md).
 
-The [GitHub Actions workflow](.github/workflows/unit-tests.yml) installs locked dependencies, checks JavaScript syntax, runs unit tests, builds the Docker image, starts a clean stack and checks registration and event persistence. Render follows `2220674024-docker` in **After CI Checks Pass** mode. The [successful clean run](https://github.com/ahmtuna1453-netizen/GMT458-Final-Project-DiDE/actions/runs/52315886190) preceded the first successful automatic deployment. The optional browser and performance tests run separately. When a tag such as `v1.0.0-gmt458` is pushed to this fork, the workflow packages the tested image with the [startup instructions](docs/START-HERE.txt) and publishes the ZIP on GitHub Releases.
+The [GitHub Actions workflow](.github/workflows/unit-tests.yml) installs locked dependencies, checks JavaScript syntax, runs unit tests, builds the Docker image, starts a clean stack and checks both registration modes and point persistence. Render follows `2220674024-docker` in **After CI Checks Pass** mode. The [successful clean run](https://github.com/ahmtuna1453-netizen/GMT458-Final-Project-DiDE/actions/runs/52315886190) preceded the first successful automatic deployment. The optional browser and performance tests run separately. When a tag such as `v1.1.0-gmt458` is pushed to this fork, the workflow packages the tested image with the [startup instructions](docs/START-HERE.txt) and publishes the ZIP on GitHub Releases.
 
 ## Contribution and AI use
 

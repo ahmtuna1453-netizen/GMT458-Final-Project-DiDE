@@ -22,6 +22,14 @@ open the red pin and select Update to check the saved value.
 This lightweight bundle includes the campus boundary. Optional OSRM
 routing, third-party integrations and pre-existing observations are omitted.
 
+Optional classroom mode (like the hosted map)
+To sign up with a nickname and password instead of Mailpit, use this command
+after setup in this folder. This option is intended for public test data only.
+docker compose -f compose.dide.yml -f compose.classroom.yml up -d --wait
+Choose Kayıt Ol / Sign Up, create an account and click inside the campus.
+No email address or email recovery is available for these accounts.
+Use both -f arguments again when restarting in classroom mode.
+
 To stop without deleting saved data
 docker compose -f compose.dide.yml stop
 To restart
