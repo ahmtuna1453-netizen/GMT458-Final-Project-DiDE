@@ -21,6 +21,8 @@ The demo option creates only the ordinary `dide_demo` reporter and a public poin
 
 Use **Kayıt Ol / Sign Up**, choose a nickname and a unique password, then confirm the password. The map opens after registration. Only submit synthetic campus observations. Classmates can see the pin and description. Avoid personal details, real names, home locations and personal photos. Email recovery is unavailable.
 
+![Turkish classroom sign-up form with no email field](../images/ss/classroom-signup.jpg)
+
 [Registration](../classroom.js) creates a regular user with a separate classroom marker. Its email is null and both verification flags remain false. The server accepts no role or email supplied by the client. A classroom account can submit a public point type and edit or delete its own reports. The server limits sign-up attempts per address and per process. These limits reset on restart. Use this option only on an isolated teaching instance with public test data. Disabling it also disables sign-in for these accounts. Existing email accounts still require verification.
 
 To reproduce the no-mail mode locally, first follow the Docker setup in the [README](../README.md). Then run `docker compose -f compose.dide.yml -f compose.classroom.yml up -d --wait`. The [classroom integration test](../tests/classroom-api.js) runs with `node tests/classroom-api.js` on an isolated local instance. The regular Compose setup uses Mailpit and keeps the classroom endpoint closed.
